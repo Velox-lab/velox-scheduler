@@ -67,6 +67,32 @@ describe('ExecutionLogger', () => {
     });
   });
 
+  describe('history cap', () => {
+    it('drops the oldest entries once the per-schedule cap is reached', () => {
+      logger = new ExecutionLogger('silent', 3);
+
+      logger.logRetry('s1', 1, 1000);
+      logger.logRetry('s1', 2, 2000);
+      logger.logRetry('s1', 3, 3000);
+      logger.logSuccess('s1', 'txhash', 4000);
+
+      const history = logger.getExecutionHistory('s1');
+      expect(history).toHaveLength(3);
+      expect(history.map((h) => h.timestamp)).toEqual([2000, 3000, 4000]);
+    });
+
+    it('keeps reporting a monotonically increasing attemptNumber for success/failure past the cap', () => {
+      logger = new ExecutionLogger('silent', 2);
+
+      logger.logFailure('s1', new Error('e1'), 1000);
+      logger.logFailure('s1', new Error('e2'), 2000);
+      logger.logSuccess('s1', 'txhash', 3000);
+
+      const history = logger.getExecutionHistory('s1');
+      expect(history.map((h) => h.attemptNumber)).toEqual([2, 3]);
+    });
+  });
+
   describe('logCycleError and logReadError', () => {
     it('do not add entries to payment execution history', () => {
       logger.logCycleError(new Error('rpc unavailable'), 1000);

@@ -10,8 +10,18 @@ import { ExecutionRecord } from '../types';
 export class ExecutionLogger {
   private logger: winston.Logger;
   private history: Map<string, ExecutionRecord[]> = new Map();
+  private entryCount: Map<string, number> = new Map();
+  private readonly maxHistoryPerSchedule: number;
 
-  constructor(logLevel: string = 'info') {
+  /**
+   * @param maxHistoryPerSchedule Oldest entries beyond this count are
+   * dropped from getExecutionHistory. Without a cap, a schedule that runs
+   * for months/years accumulates history forever since the scheduler never
+   * restarts the map — this bounds the daemon's memory use. attemptNumber
+   * is tracked separately so trimming never changes what it reports.
+   */
+  constructor(logLevel: string = 'info', maxHistoryPerSchedule: number = 100) {
+    this.maxHistoryPerSchedule = maxHistoryPerSchedule;
     this.logger = winston.createLogger({
       level: logLevel,
       format: winston.format.combine(
@@ -28,7 +38,7 @@ export class ExecutionLogger {
       scheduleId,
       outcome: 'success',
       txHash,
-      attemptNumber: this.countHistoryEntries(scheduleId),
+      attemptNumber: this.nextAttemptNumber(scheduleId),
       timestamp,
     };
 
@@ -48,7 +58,7 @@ export class ExecutionLogger {
       scheduleId,
       outcome: 'failed',
       errorMessage: error.message,
-      attemptNumber: this.countHistoryEntries(scheduleId),
+      attemptNumber: this.nextAttemptNumber(scheduleId),
       timestamp,
     };
 
@@ -136,10 +146,13 @@ export class ExecutionLogger {
 
   private appendToHistory(scheduleId: string, record: ExecutionRecord): void {
     const existing = this.history.get(scheduleId) ?? [];
-    this.history.set(scheduleId, [...existing, record]);
+    const trimmed = [...existing, record].slice(-this.maxHistoryPerSchedule);
+    this.history.set(scheduleId, trimmed);
+    this.entryCount.set(scheduleId, (this.entryCount.get(scheduleId) ?? 0) + 1);
   }
 
-  private countHistoryEntries(scheduleId: string): number {
-    return (this.history.get(scheduleId) ?? []).length + 1;
+  /** Entries logged so far for a schedule, including ones trimmed from history. */
+  private nextAttemptNumber(scheduleId: string): number {
+    return (this.entryCount.get(scheduleId) ?? 0) + 1;
   }
 }
