@@ -187,6 +187,12 @@ describe('PaymentExecutor', () => {
       ).toMatchObject({ code: 'SCHEDULE_INACTIVE', retryable: false });
     });
 
+    it('treats RecurringPayment error #7 as non-retryable ARITHMETIC_OVERFLOW', () => {
+      expect(
+        executor.classifyError(new Error('HostError: Error(Contract, #7)'))
+      ).toMatchObject({ code: 'ARITHMETIC_OVERFLOW', retryable: false });
+    });
+
     it('falls through to substring matching for an unmapped contract error code', () => {
       expect(
         executor.classifyError(new Error('Error(Contract, #9): allowance is not enough'))

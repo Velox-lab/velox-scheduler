@@ -146,6 +146,7 @@ const RECURRING_PAYMENT_ERRORS: Record<number, SubmissionError['code']> = {
   4: 'FIRST_PAYMENT_IN_PAST',
   5: 'SCHEDULE_INACTIVE',
   6: 'NOT_DUE',
+  7: 'ARITHMETIC_OVERFLOW',
 };
 
 /** Match "Error(Contract, #N)" in a thrown message and map it to a typed SubmissionError. */
