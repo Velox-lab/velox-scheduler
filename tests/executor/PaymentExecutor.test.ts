@@ -199,6 +199,42 @@ describe('PaymentExecutor', () => {
       ).toMatchObject({ code: 'INSUFFICIENT_FUNDS', retryable: false });
     });
 
+    it('classifies a timeout as a retryable NETWORK_ERROR', () => {
+      expect(
+        executor.classifyError(new Error('request timeout contacting RPC server'))
+      ).toMatchObject({ code: 'NETWORK_ERROR', retryable: true });
+    });
+
+    it('classifies a network failure as a retryable NETWORK_ERROR', () => {
+      expect(
+        executor.classifyError(new Error('network error: connection reset'))
+      ).toMatchObject({ code: 'NETWORK_ERROR', retryable: true });
+    });
+
+    it('classifies a 429 response as a retryable RATE_LIMIT', () => {
+      expect(
+        executor.classifyError(new Error('request failed with status 429'))
+      ).toMatchObject({ code: 'RATE_LIMIT', retryable: true });
+    });
+
+    it('classifies a "rate limit" message as a retryable RATE_LIMIT', () => {
+      expect(
+        executor.classifyError(new Error('rate limit exceeded, try again later'))
+      ).toMatchObject({ code: 'RATE_LIMIT', retryable: true });
+    });
+
+    it('classifies a bad sequence number as a retryable SEQUENCE_MISMATCH', () => {
+      expect(
+        executor.classifyError(new Error('transaction rejected: txBadSeq'))
+      ).toMatchObject({ code: 'SEQUENCE_MISMATCH', retryable: true });
+    });
+
+    it('classifies an "insufficient" message with no contract error as a non-retryable INSUFFICIENT_FUNDS', () => {
+      expect(
+        executor.classifyError(new Error('insufficient balance to cover the payment'))
+      ).toMatchObject({ code: 'INSUFFICIENT_FUNDS', retryable: false });
+    });
+
     it('treats an unmapped contract error with no recognisable substring as unknown', () => {
       expect(
         executor.classifyError(new Error('Error(Contract, #9)'))
