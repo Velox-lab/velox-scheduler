@@ -110,4 +110,27 @@ describe('HttpAlertTransport', () => {
       })
     ).rejects.toBeTruthy();
   });
+
+  it('rejects when the webhook responds with a non-2xx status', async () => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(404);
+      res.end('not found');
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const port = (server.address() as AddressInfo).port;
+
+    try {
+      const transport = new HttpAlertTransport();
+      await expect(
+        transport.send(`http://127.0.0.1:${port}/webhook`, {
+          event: 'cycle_error',
+          message: 'boom',
+          timestamp: 1,
+        })
+      ).rejects.toThrow('webhook responded with status 404');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

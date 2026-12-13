@@ -39,8 +39,15 @@ export class HttpAlertTransport implements AlertTransport {
           },
         },
         (res) => {
+          const statusCode = res.statusCode ?? 0;
           res.resume();
-          res.on('end', resolve);
+          res.on('end', () => {
+            if (statusCode >= 200 && statusCode < 300) {
+              resolve();
+            } else {
+              reject(new Error(`webhook responded with status ${statusCode}`));
+            }
+          });
         }
       );
 
